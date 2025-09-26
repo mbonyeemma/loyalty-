@@ -1,0 +1,85 @@
+Build a monorepo project for a loyalty ecosystem using Turborepo. The structure should have:
+
+1. **Backend API**
+   - Location: `apps/api`
+   - Framework: Node.js + Express (TypeScript)
+   - Database: PostgreSQL with Prisma ORM
+   - Architecture: API-first, stateless, REST APIs
+   - Features:
+     - Authentication: JWT with access + refresh tokens
+     - Roles: merchant, client
+     - Entities & relationships:
+       - User (id, name, email, passwordHash, role)
+       - Merchant (id, name, ownerId -> User, settings)
+       - Token (id, merchantId, name, symbol, decimals, createdAt)
+       - AcceptanceRule (id, merchantId, acceptedMerchantId) 
+       - Wallet (id, userId, balances JSON or normalized balances table)
+       - Transaction (id, type: earn|redeem, merchantId, userId, tokenId, amount, status, createdAt)
+       - TransactionIntent (id, merchantId, userId?, tokenId?, amount, status: pending|completed, expiresAt, qrCodeData)
+     - APIs:
+       - Auth: register, login, refresh token
+       - Merchant: create/update profile, issue tokens, set acceptance rules
+       - Client: get balances, get statement, scan/confirm transaction intent, redeem tokens
+       - POS Integration: API to create transaction intents (merchant calls this, then user confirms on mobile)
+     - Business logic:
+       - Aggregation: if Merchant B accepts tokens from Merchant A + C, and user does not have enough from one, combine balances automatically
+       - Balance management: update wallet balances atomically when transactions complete
+       - Validation: prevent overspending, check acceptance rules
+     - Documentation: auto-generate Swagger/OpenAPI
+     - SDK: Create a small TypeScript client library in `packages/sdk` to call the APIs, to be used by POS/e-commerce integrators
+   - DevOps:
+     - Docker setup (api + postgres + pgadmin)
+     - ESLint + Prettier + Jest tests
+
+2. **Merchant Web App**
+   - Location: `apps/merchant-web`
+   - Stack: React + Vite + TypeScript
+   - UI: TailwindCSS + shadcn/ui components
+   - Features:
+     - Login / Register
+     - Dashboard to view issued tokens, balances, redemptions
+     - Issue new tokens (call API)
+     - Set acceptance rules (select other merchants whose tokens you accept)
+     - View transaction history
+     - Reports (simple tables + charts for earnings and redemptions)
+   - API: Calls the backend REST API for all operations
+   - State management: React Query for API data fetching
+   - Routing: React Router
+
+3. **Client Mobile App**
+   - Location: `apps/mobile`
+   - Stack: React Native (Expo, TypeScript)
+   - Features:
+     - Login / Register
+     - View wallet balances (multiple tokens, one per merchant)
+     - View transaction history
+     - Earn tokens: scan QR code or enter code from POS (triggers backend transaction intent confirmation)
+     - Pay with tokens: scan merchant QR code, confirm payment
+     - Aggregation: If balance for one token is insufficient, backend automatically combines tokens from accepted merchants
+     - Show accepted merchants for each token
+   - QR Scanning: Use Expo Camera
+   - API: Uses backend REST API
+   - State management: React Query or Zustand
+
+4. **Packages**
+   - `packages/sdk`: Shared TypeScript SDK client for API
+   - `packages/shared`: Shared types, validation schemas (Zod), constants
+
+5. **General Requirements**
+   - Modular monorepo managed with Turborepo
+   - Shared code (types/interfaces) between backend, web, and mobile
+   - Security: Passwords hashed with bcrypt, JWT stored securely
+   - Database migrations with Prisma
+   - Unit + integration tests
+   - Environment config management (.env)
+   - Clean code and folder structure:
+     - api/src/modules/auth
+     - api/src/modules/merchants
+     - api/src/modules/tokens
+     - api/src/modules/transactions
+   - CI/CD ready (Docker + GitHub Actions template)
+
+Notes:
+- No blockchain integration at this stage. Tokens and balances are fully managed in the backend database.
+- The system must be API-first. Both the merchant web app and mobile app only consume APIs.
+- All transaction logic (including aggregation) must be enforced on the backend.
